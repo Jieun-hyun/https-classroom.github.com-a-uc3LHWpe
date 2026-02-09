@@ -1,0 +1,399 @@
+---
+title: "EEFE 530- Problem Set 2"
+subtitle: "Causal DAGs: Due 2/8/2026"
+author: "Jieun Hyun"
+date: "February 8th, 2026"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-fold: true
+    code-tools: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+## Overview
+
+This assignment has **two parts**:
+
+1. **Research abstract + DAG (your proposed study)**  
+2. **Published paper DAG (existing study in a general-interest or top field journal)**
+
+For each part, you will:
+
+- State a **causal research question**
+- Provide a **DAG** (rendered in R or another tool)
+- **List all paths** between treatment and outcome (distinguish causal vs. non-causal/backdoor, collider, etc.)
+- **List all assumptions** implied by the DAG and identification claim
+- Identify **two plausible threats** to identification and provide **one diagnostic per threat**
+
+## Submission
+
+Submit a single rendered HTML (or PDF) plus your source `.qmd`.
+
+- If using GitHub Classroom: push your repo with the rendered output in the root 
+- Include any external files (figures, BibTeX) needed to render.
+
+---
+
+## Setup (R)
+
+::: callout-note
+You may use any software for the DAG (R, Stata, Python, draw.io, etc.). If you use non-R software, still include an exported image in your repo (e.g., `images/dag_part1.png`) and reference it below.
+:::
+
+```{r}
+#| label: setup
+#| include: true
+# Install if needed:
+# install.packages(c("dagitty", "ggdag", "ggplot2", "dplyr"))
+
+library(dagitty)
+library(ggdag)
+library(ggplot2)
+library(dplyr)
+```
+
+---
+
+#  Research Abstract + DAG (Your Study)
+
+## Research abstract 
+
+Write a concise abstract (150–250 words) that includes:
+
+- Context / motivation (2–3 sentences)
+- **Causal research question** (explicitly stated)
+- Treatment/exposure definition (**T**)
+- Outcome definition (**Y**)
+- Target population / setting
+- Proposed identification logic (high level)
+- Key threats (1–2 sentences)
+
+**Abstract text:**
+
+> *Estimating marginal benefits (MB) is fundamental to policy evaluation in terms of effectiveness and efficiency. MB can be defined as the marginal environmental improvement associated with a one-unit increase in conservation practice adoption. However, policy valuation ultimately relies on individual’s perceived benefits, making it important to examine how the installation of conservation practices affects perceived WTP for environmental quality improvement. These effects can be examined through changes in housing prices. Accordingly, this study investigates how cost-sharing for riparian buffer installations affects housing prices in the affected watershed. In this setting, the treatment is one dollar of cost-sharing for riparian buffers, and the outcome is housing price changes associated with water quality improvements. This study focuses on the Pennsylvania portion of Chesapeake Bay watershed. The hedonic pricing is a well-established approach for estimating perceived MB under the assumption that housing market accurately capitalizes preferences for environmental amenities. However, obtaining accurate estimates requires controlling for both observable and unobservable sources of confounding.*
+
+---
+
+## Variables and definitions
+
+Create a table that defines every node in your DAG.
+
+```{r}
+#| label: part1-variable-table
+part1_vars <- tibble::tribble(
+  ~node, ~name, ~type, ~measurement, ~timing,
+  "T", "BMP installation with cost-sharing", "binary",
+  "Indicator for BMP adoption with cost-sharing", "pre",
+  "Y", "Housing price", "continuous",
+  "Transaction-level housing sale price", "post",
+  "land", "Land characteristics", "confounder",
+  "Parcel-level land use and distance to markets", "pre",
+  "soil", "Soil characteristics", "confounder",
+  "Soil quality indices and erosion risk", "pre",
+  "sbsd", "Subsidy amount", "confounder",
+  "Amount of cost-sharing received", "pre",
+  "prop", "Property characteristics", "covariate",
+  "Housing attributes such as size and age", "post",
+  "locat", "Location characteristics", "covariate",
+  "Distance to city center or school district", "pre",
+  "latnt", "Latent preferences or community traits", "unobserved confounder",
+  "Unobserved environmental preferences", "pre"
+)
+
+part1_vars
+```
+
+---
+
+## DAG
+
+### Option A: DAG in dagitty (recommended)
+
+Replace the DAG below with your structure.
+
+```{r}
+#| label: part1-dag
+# Example skeleton — replace with your nodes/arrows
+dag_part1 <- dagitty("
+dag {
+
+  T [exposure]
+  Y [outcome]
+
+  amn
+  land
+  soil
+  sbsd
+  prop
+  locat
+
+  latnt [latent]
+
+  T -> amn
+  amn ->Y
+  
+  soil -> land
+  land -> sbsd
+  soil -> sbsd
+
+  land -> T
+  soil -> T
+  sbsd -> T
+
+  locat -> prop
+
+  prop  -> Y
+  locat -> Y
+
+
+  latnt -> T
+  latnt -> Y
+  latnt -> amn
+}
+")
+
+dag_part1
+```
+
+```{r}
+#| label: part1-dag-plot
+# You may change layout = "fr" to "circle", "tree", etc.
+ggdag(dag_part1, layout = "fr") +
+  theme_dag()
+```
+
+
+---
+
+## List all paths between T and Y
+
+List **all distinct paths** from **T** to **Y**. For each path, specify:
+
+- Path sequence (e.g., `T <- C1 -> Y`)
+- Type: causal / backdoor / collider path / other
+- Status under your proposed conditioning set (open/closed)
+
+### Path inventory (write-up)
+
+- Path 1:  T -> amn -> Y / Causal 
+- Path 2:  T <- latnt -> Y / Backdoor
+- Path 3:  T <- latnt -> amn -> Y / Backdoor
+
+
+---
+
+## Identification assumptions
+
+List assumptions needed for your causal claim. Include both:
+
+1. **DAG/structural assumptions** (arrows absent/present, no omitted common causes, correct time ordering)
+2. **Estimation/data assumptions** (measurement validity, overlap/positivity, SUTVA/no interference, etc.)
+
+### Assumptions (bulleted)
+
+- A1:  BMP installation at one site must not affect house prices at other nearby sites.
+- A2:  No reverse causality; there is no causal effect from Y (housing price) to T (BMP installation).
+
+---
+
+## Two plausible threats + one diagnostic per threat
+
+Provide **two realistic threats** to identification. For each threat:
+
+- Explain how it violates your DAG/assumptions
+- Describe the bias mechanism (which path opens / which node is misclassified)
+- Provide **one diagnostic** (placebo test, balance check, sensitivity analysis, negative control, bounding exercise, etc.)
+
+### Threat 1
+
+- **Threat:**  Potential collider bias
+- **Bias mechanism:**  Controlling for a collider can induce a spurious correlation between independent and dependent variables. 
+- **Diagnostic:**  Housing investment pressure can be influenced by both nearby BMP installations and general price trends. Controlling for this as a "locational property" may result in an inaccurate model.
+
+### Threat 2
+
+- **Threat:**  Reverse causality
+- **Bias mechanism:**  Farmland near high-income or eco-conscious areas may adopt more BMPs due to peer effects, creating a path from Y to T.
+- **Diagnostic:**  Instrumental Variable (IV) analysis
+
+---
+
+# Published Paper DAG
+
+## Paper selection (citation + why it qualifies)
+
+Choose a paper published in a **general-interest journal** or **top field journal** (e.g., AER, QJE, JPE, REStud, AEJ, JEEM, JAERE, etc.).
+
+Your identification strategy **cannot** be:
+- Difference-in-differences (including event studies / staggered DID)
+- Randomized experiment (field/lab/natural randomization)
+- Regression discontinuity
+- Synthetic control / generalized synthetic control
+
+
+Acceptable examples (non-exhaustive): instrumental variables, selection-on-observables with strong design, regression with control function, structural model, front-door-type arguments, panel FE without DID logic, etc. (You must clearly justify.)
+
+### Citation (one of: APA, Chicago, or BibTeX)
+
+> *The Effect of Natural Disasters and Extreme Weather on Household Location Choice and Economic Welfare.*
+> *https://www.journals.uchicago.edu/doi/abs/10.1086/728887?journalCode=jaere*
+
+### Identification strategy (one paragraph)
+
+- What is the treatment/exposure (**T**) and outcome (**Y**)?
+
+*T is exposure to natural disasters and extreme weather location and Y is household economic welfare represented by location choice*
+
+
+- What is the primary source of identification?
+*it is a two-stage structural sorting model utilizing a Bartik-style shift-share instrument based on national industry productivity shocks. *
+
+
+- Why is it **not** DID/RCT/RD/SC?
+*This study uses structural estimation rather than comparing experimental treatment and control group *
+
+---
+
+## Variables and definitions
+
+```{r}
+#| label: part2-variable-table
+part2_vars <- tibble::tribble(
+  ~node, ~name, ~type, ~measurement, ~timing, ~in_paper,
+  "D", "Disaster Risk", "Continuous", "10-year sum of FEMA PDD events", "Pre-decision", "Yes",
+  "U", "Household Utility", "Latent", "Recovered from choice shares (ASCs)", "Post-sorting", "Yes",
+  "W", "Wages", "Continuous", "Quality-adjusted monthly income", "Concurrent", "Yes",
+  "R", "Rents", "Continuous", "Hedonically adjusted user cost of housing", "Concurrent", "Yes",
+  "Z", "Bartik Instrument", "Instrument", "National industry shocks * local shares", "Exogenous", "Yes",
+  "xi", "Unobserved local characteristics", "Latent", "Error term in 2nd stage GMM", "Concurrent", "Yes"
+)
+
+part2_vars
+```
+
+---
+
+## DAG
+
+### dagitty version
+D: Disaster risk 
+
+U: Household utility  (latent outcome)
+
+W: Wages
+
+R: Rents 
+
+Z: Bartik labor demand shock (instrument)
+
+xi: Unobserved local characteristics 
+```{r}
+#| label: part2-dag
+# Replace with the paper's assumed causal structure
+dag_part2 <- dagitty('
+dag {
+  D [exposure, pos="-1.0, 0.5"]
+  U [outcome, pos="1.0, 0.5"]
+  Z [pos="-1.5, 0.0"]
+  W [pos="0.0, 0.0"]
+  R [pos="0.0, 1.0"]
+  xi [latent, pos="0.0, 1.5"]
+  
+  Z -> W
+  Z -> R
+  D -> U
+  D -> W
+  D -> R
+  W -> U
+  R -> U
+  xi -> D
+  xi -> W
+  xi -> R
+  xi -> U
+}
+')
+
+dag_part2
+```
+
+```{r}
+#| label: part2-dag-plot
+ggdag(dag_part2, layout = "fr") +
+  theme_dag()
+```
+
+---
+
+## List all paths between T and Y
+
+### Path inventory (write-up)
+
+- Path 1:  D -> U
+- Path 2:  D -> W -> U
+- Path 3:  D -> R -> U
+- Path 4: D <- xi ->U
+
+If the paper uses **IV**, explicitly identify:
+- All backdoor paths blocked by the instrument logic (or not relevant) 
+  *Z is a national shock unrelated to local traits. It blocks backdoors to W and R, isolating exogenous variation*
+
+- Exclusion restriction representation (which arrow is assumed absent)
+  *National shocks affect utility (U) only through local labor markets*
+
+- Any potential violations (e.g., `Z -> Y` direct, or `Z <- U -> Y`) 
+  *The restriction is violated if industry growth directly changes other environmental amenities*
+
+---
+
+## Identification assumptions (paper-specific)
+
+List the assumptions required for the paper’s identification strategy. Examples:
+
+- Selection-on-observables: conditional ignorability given X, correct functional form, overlap
+- IV: relevance, exclusion restriction, monotonicity (if LATE), independence
+- Control function: correct first stage and error structure
+- Structural: correct model specification, equilibrium conditions, etc.
+
+### Assumptions (bulleted)
+
+- A1:  Bartik IV is based on national changes, so it has no correlation with unobserved local amenities
+- A2:  Labor demand shocks (Z) from industry structure sufficiently explain changes in local wages (W) and rents (R)
+- A3:  National productivity changes affect utility only through income and housing cost changes
+- A4:First Differencing perfectly controls for time-constant local characteristics
+
+---
+
+## Two plausible threats + one diagnostic per threat
+
+### Threat 1
+
+- **Threat:**  Political endogeneity of disaster declarations
+- **Bias mechanism:**  If politically important areas get more PDDs(Presidential Disaster Declaration) regardless of actual disaster size, the coefficient for D fails to capture the true effect 
+- **Diagnostic:**  Use actual disaster occurrence data
+
+### Threat 2
+
+- **Threat:**  Weak instruments
+- **Bias mechanism:**  If the Bartik shock does not sufficiently explain wage or rent variations, the variance of the estimates increases
+- **Diagnostic:**  Check if the instrument strongly explains the variations
+
+---
+
+# Final checklist
+
+Before submitting, confirm you included:
+
+- [ ] Part 1 abstract with explicit causal question and estimand  
+- [ ] Part 1 DAG (rendered)  
+- [ ] Part 1 path list + assumptions + 2 threats + diagnostics  
+- [ ] Part 2 paper citation and identification description (not DID/RCT/RD/SC)  
+- [ ] Part 2 DAG (rendered)  
+- [ ] Part 2 path list + assumptions + 2 threats + diagnostics  
+- [ ] Repo renders without errors  
+
